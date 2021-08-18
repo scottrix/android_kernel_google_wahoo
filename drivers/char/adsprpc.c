@@ -1495,7 +1495,6 @@ static void fastrpc_init(struct fastrpc_apps *me)
 	}
 }
 
-static int fastrpc_release_current_dsp_process(struct fastrpc_file *fl);
 
 static int fastrpc_internal_invoke(struct fastrpc_file *fl, uint32_t mode,
 				   uint32_t kernel,
@@ -1797,33 +1796,6 @@ bail:
 	}
 	if (file)
 		fastrpc_mmap_free(file);
-	return err;
-}
-
-static int fastrpc_release_current_dsp_process(struct fastrpc_file *fl)
-{
-	int err = 0;
-	struct fastrpc_ioctl_invoke_attrs ioctl;
-	remote_arg_t ra[1];
-	int tgid = 0;
-
-	VERIFY(err, fl->cid >= 0 && fl->cid < NUM_CHANNELS);
-	if (err)
-		goto bail;
-	VERIFY(err, fl->apps->channel[fl->cid].chan != NULL);
-	if (err)
-		goto bail;
-	tgid = fl->tgid;
-	ra[0].buf.pv = (void *)&tgid;
-	ra[0].buf.len = sizeof(tgid);
-	ioctl.inv.handle = FASTRPC_STATIC_HANDLE_KERNEL;
-	ioctl.inv.sc = REMOTE_SCALARS_MAKE(1, 1, 0);
-	ioctl.inv.pra = ra;
-	ioctl.fds = NULL;
-	ioctl.attrs = NULL;
-	VERIFY(err, 0 == (err = fastrpc_internal_invoke(fl,
-		FASTRPC_MODE_PARALLEL, 1, &ioctl)));
-bail:
 	return err;
 }
 
@@ -2254,7 +2226,6 @@ static int fastrpc_file_free(struct fastrpc_file *fl)
 		kfree(fl);
 		return 0;
 	}
-	(void)fastrpc_release_current_dsp_process(fl);
 	fastrpc_context_list_dtor(fl);
 	fastrpc_buf_list_free(fl);
 	hlist_for_each_entry_safe(map, n, &fl->maps, hn) {
